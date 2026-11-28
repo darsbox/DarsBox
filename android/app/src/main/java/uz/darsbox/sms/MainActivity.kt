@@ -37,9 +37,10 @@ class MainActivity : AppCompatActivity() {
         webView.addJavascriptInterface(NativeBridge(this), "DarsBoxNative")
         webView.loadUrl(darsBoxUrl)
 
-        val savedPhone = getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
-            .getString("teacher_phone", "") ?: ""
-        if (savedPhone.isNotEmpty()) {
+        val prefs = getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
+        val savedPhone = prefs.getString("teacher_phone", "") ?: ""
+        val savedUrl = prefs.getString("script_url", "") ?: ""
+        if (savedPhone.isNotEmpty() && savedUrl.isNotEmpty()) {
             startSmsService()
         }
     }
@@ -84,6 +85,20 @@ class MainActivity : AppCompatActivity() {
         fun getSavedTeacher(): String {
             return ctx.getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
                 .getString("teacher_phone", "") ?: ""
+        }
+
+        @JavascriptInterface
+        fun setScriptUrl(url: String) {
+            ctx.getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putString("script_url", url.trim())
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun getScriptUrl(): String {
+            return ctx.getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
+                .getString("script_url", "") ?: ""
         }
 
         @JavascriptInterface
