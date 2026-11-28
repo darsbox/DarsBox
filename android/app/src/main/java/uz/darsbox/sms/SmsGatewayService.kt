@@ -20,7 +20,6 @@ import java.util.concurrent.Executors
 
 class SmsGatewayService : Service() {
 
-    private val scriptExecUrl = "APPS_SCRIPT_WEB_APP_URL"
     private val executor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private val intervalMs = 10_000L
@@ -52,13 +51,16 @@ class SmsGatewayService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun pollAndSendSms() {
-        if (scriptExecUrl.startsWith("APPS_SCRIPT_")) return
-        val teacherPhone = getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
-            .getString("teacher_phone", "") ?: ""
+        val prefs = getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
+        val scriptExecUrl = (prefs.getString("script_url", "") ?: "").trim()
+        val teacherPhone = (prefs.getString("teacher_phone", "") ?: "").trim()
+
+        if (scriptExecUrl.isEmpty() || !scriptExecUrl.startsWith("http")) return
 
         try {
             val encodedPhone = URLEncoder.encode(teacherPhone, "UTF-8")
-            val reqUrl = "$scriptExecUrl?action=getPendingSms&teacherPhone=$encodedPhone"
+            val sep = if (scriptExecUrl.contains("?")) "&" else "?"
+            val reqUrl = "$scriptExecUrl${sep}action=getPendingSms&teacherPhone=$encodedPhone"
             val body = httpGet(reqUrl) ?: return
             val json = JSONObject(body)
             if (!json.optBoolean("ok", false)) return
@@ -83,7 +85,7 @@ class SmsGatewayService : Service() {
                     smsManager.sendTextMessage(fullPhone, null, text, null, null)
                 }
 
-                httpGet("$scriptExecUrl?action=markSmsSent&row=$row")
+                httpGet("$scriptExecUrl${sep}action=markSmsSent&row=$row")
                 Thread.sleep(1500L)
             }
         } catch (_: Exception) {
