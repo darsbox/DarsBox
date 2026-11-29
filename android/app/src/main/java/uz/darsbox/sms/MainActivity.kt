@@ -46,7 +46,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestNeededPermissions() {
-        val perms = mutableListOf(Manifest.permission.SEND_SMS)
+        val perms = mutableListOf(
+            Manifest.permission.SEND_SMS,
+            Manifest.permission.READ_PHONE_STATE
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -99,6 +102,21 @@ class MainActivity : AppCompatActivity() {
         fun getScriptUrl(): String {
             return ctx.getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
                 .getString("script_url", "") ?: ""
+        }
+
+        @JavascriptInterface
+        fun setSimSlot(slot: Int) {
+            val safeSlot = if (slot == 1) 1 else 0
+            ctx.getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putInt("sim_slot", safeSlot)
+                .apply()
+        }
+
+        @JavascriptInterface
+        fun getSimSlot(): Int {
+            return ctx.getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
+                .getInt("sim_slot", 0)
         }
 
         @JavascriptInterface
