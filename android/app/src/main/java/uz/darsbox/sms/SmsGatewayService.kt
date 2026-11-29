@@ -1,16 +1,20 @@
 package uz.darsbox.sms
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
+import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -50,10 +54,26 @@ class SmsGatewayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun getSelectedSmsManager(simSlot: Int): SmsManager {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED) {
+                val subMgr = getSystemService(SubscriptionManager::class.java)
+                val info = subMgr?.getActiveSubscriptionInfoForSimSlotIndex(simSlot)
+                if (info != null) {
+                    @Suppress("DEPRECATION")
+                    return SmsManager.getSmsManagerForSubscriptionId(info.subscriptionId)
+                }
+            }
+        }
+        @Suppress("DEPRECATION")
+        return SmsManager.getDefault()
+    }
+
     private fun pollAndSendSms() {
         val prefs = getSharedPreferences("darsbox_prefs", Context.MODE_PRIVATE)
         val scriptExecUrl = (prefs.getString("script_url", "") ?: "").trim()
         val teacherPhone = (prefs.getString("teacher_phone", "") ?: "").trim()
+        val simSlot = prefs.getInt("sim_slot", 0)
 
         if (scriptExecUrl.isEmpty() || !scriptExecUrl.startsWith("http")) return
 
@@ -66,7 +86,7 @@ class SmsGatewayService : Service() {
             if (!json.optBoolean("ok", false)) return
 
             val items = json.optJSONArray("items") ?: return
-            val smsManager = SmsManager.getDefault()
+            val smsManager = getSelectedSmsManager(simSlot)
 
             for (i in 0 until items.length()) {
                 val item = items.optJSONObject(i) ?: continue
