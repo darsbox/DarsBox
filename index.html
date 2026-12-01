@@ -81,225 +81,231 @@
   </iframe>
 
   <script>
-    var MAIN_HUB_URL = 'https://script.google.com/macros/s/AKfycbzj6mFTTbTyiCvlJi-UrpjTRXyUKweMHj_fSJiOVkhb85Y0rVdyUNdP9i1etC9IfPF9Zw/exec';
-    var ACTIVE_CENTER_KEY = 'darsbox_active_center_url';
-    var STORAGE_KEY = 'darsbox_theme_prefs';
-    var NOTIFY_ASKED_KEY = 'darsbox_notify_asked_v1';
-    var DEFAULT_ICON_URL = 'https://darsbox.github.io/DarsBox/192.ikon.png';
-    var ONESIGNAL_APP_ID = 'a4f5a8b6-dc16-415b-884f-c0e340f3d643';
+    (function() {
+      var MAIN_HUB_URL = 'https://script.google.com/macros/s/AKfycbzj6mFTTbTyiCvlJi-UrpjTRXyUKweMHj_fSJiOVkhb85Y0rVdyUNdP9i1etC9IfPF9Zw/exec';
+      var ACTIVE_CENTER_KEY = 'darsbox_active_center_url';
+      var STORAGE_KEY = 'darsbox_theme_prefs';
+      var NOTIFY_ASKED_KEY = 'darsbox_notify_asked_v1';
+      var DEFAULT_ICON_URL = 'https://darsbox.github.io/DarsBox/192.ikon.png';
+      var ONESIGNAL_APP_ID = 'a4f5a8b6-dc16-415b-884f-c0e340f3d643';
 
-    var loaderEl = document.getElementById('loader');
-    var frameEl = document.getElementById('appFrame');
-    var themeMetaEl = document.getElementById('themeColorMeta');
+      var loaderEl = document.getElementById('loader');
+      var frameEl = document.getElementById('appFrame');
+      var themeMetaEl = document.getElementById('themeColorMeta');
+      var loaderFallbackTimer = null;
 
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    OneSignalDeferred.push(async function(OneSignal) {
-      await OneSignal.init({
-        appId: ONESIGNAL_APP_ID,
-        serviceWorkerPath: 'sw.js',
-        serviceWorkerParam: { scope: '/DarsBox/' },
-        allowLocalhostAsSecureOrigin: true
-      });
-    });
-
-    function normalizeOneSignalExternalId(rawId) {
-      var digits = String(rawId || '').replace(/\D/g, '');
-      if (digits.length >= 9) return digits.slice(-9);
-      return String(rawId || '').trim();
-    }
-
-    function bindOneSignalExternalId(externalId) {
-      var cleanId = normalizeOneSignalExternalId(externalId);
-      if (!cleanId) return;
       window.OneSignalDeferred = window.OneSignalDeferred || [];
       OneSignalDeferred.push(async function(OneSignal) {
         try {
-          await OneSignal.login(cleanId);
-        } catch (err) {}
-      });
-    }
-
-    function isSafeColor(val) {
-      return typeof val === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(val.trim());
-    }
-
-    function applyTheme(prefs) {
-      if (!prefs || typeof prefs !== 'object') return;
-      var bg = isSafeColor(prefs.bg) ? prefs.bg.trim() : null;
-      var theme = isSafeColor(prefs.theme) ? prefs.theme.trim() : bg;
-      var accent = isSafeColor(prefs.accent) ? prefs.accent.trim() : null;
-
-      if (bg) {
-        document.documentElement.style.setProperty('--app-bg', bg);
-      }
-      if (accent) {
-        document.documentElement.style.setProperty('--spinner-accent', accent);
-      }
-      if (theme && themeMetaEl) {
-        themeMetaEl.setAttribute('content', theme);
-      }
-    }
-
-    // Oldin saqlangan fon va tema rangini darhol qo'llash
-    try {
-      var savedRaw = localStorage.getItem(STORAGE_KEY);
-      if (savedRaw) {
-        applyTheme(JSON.parse(savedRaw));
-      }
-    } catch (e) {}
-
-    function hideLoader() {
-      if (!loaderEl) return;
-      loaderEl.style.opacity = '0';
-      setTimeout(function() { loaderEl.style.display = 'none'; }, 260);
-    }
-
-    function showLoader() {
-      if (!loaderEl) return;
-      loaderEl.style.display = 'flex';
-      loaderEl.style.opacity = '1';
-    }
-
-    frameEl.addEventListener('load', hideLoader);
-
-    // Saqlangan markaz havolasi bo'lsa o'shani, bo'lmasa asosiy Google sahifani ochish
-    var initialUrl = MAIN_HUB_URL;
-    try {
-      var savedCenter = localStorage.getItem(ACTIVE_CENTER_KEY);
-      if (savedCenter && savedCenter.indexOf('https://script.google.com/') === 0) {
-        initialUrl = savedCenter;
-      }
-    } catch (e) {}
-    frameEl.src = initialUrl;
-
-    function requestNotifyOnce() {
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          if (OneSignal.Notifications && OneSignal.Notifications.permission) return;
-          if (OneSignal.Slidedown && typeof OneSignal.Slidedown.promptPush === 'function') {
-            await OneSignal.Slidedown.promptPush();
-            return;
-          }
-        } catch (err) {}
-
-        if (!('Notification' in window)) return;
-        if (Notification.permission !== 'default') return;
-        try {
-          if (localStorage.getItem(NOTIFY_ASKED_KEY) === '1') return;
-          localStorage.setItem(NOTIFY_ASKED_KEY, '1');
-        } catch (e) {}
-        Notification.requestPermission();
-      });
-    }
-
-    // Tizim bildirishnomasini (ilova tepasida) ko'rsatish
-    function showSystemAlert(title, body, iconUrl) {
-      if (!('Notification' in window)) return;
-
-      var finalIcon = (typeof iconUrl === 'string' && iconUrl.indexOf('http') === 0)
-        ? iconUrl
-        : DEFAULT_ICON_URL;
-      var notifTag = 'darsbox_' + (title || 'alert') + '_' + (body || '');
-
-      var sendNotif = function() {
-        var options = {
-          body: body || '',
-          icon: finalIcon,
-          badge: DEFAULT_ICON_URL,
-          tag: notifTag,
-          renotify: false
-        };
-
-        if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
-          navigator.serviceWorker.ready.then(function(reg) {
-            reg.showNotification(title || 'DarsBox', options).catch(function() {
-              new Notification(title || 'DarsBox', options);
-            });
-          }).catch(function() {
-            new Notification(title || 'DarsBox', options);
+          await OneSignal.init({
+            appId: ONESIGNAL_APP_ID,
+            serviceWorkerPath: 'sw.js',
+            serviceWorkerParam: { scope: '/DarsBox/' },
+            allowLocalhostAsSecureOrigin: true
           });
-        } else {
-          new Notification(title || 'DarsBox', options);
-        }
-      };
+        } catch (err) {}
+      });
 
-      if (Notification.permission === 'granted') {
-        sendNotif();
-      } else if (Notification.permission === 'default') {
-        var alreadyAsked = false;
-        try { alreadyAsked = localStorage.getItem(NOTIFY_ASKED_KEY) === '1'; } catch (e) {}
-        if (alreadyAsked) return;
-        try { localStorage.setItem(NOTIFY_ASKED_KEY, '1'); } catch (e) {}
+      function normalizeOneSignalExternalId(rawId) {
+        var digits = String(rawId || '').replace(/\D/g, '');
+        if (digits.length >= 9) return digits.slice(-9);
+        return String(rawId || '').trim();
+      }
 
-        Notification.requestPermission().then(function(permission) {
-          if (permission === 'granted') sendNotif();
+      function bindOneSignalExternalId(externalId) {
+        var cleanId = normalizeOneSignalExternalId(externalId);
+        if (!cleanId) return;
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {
+          try {
+            await OneSignal.login(cleanId);
+          } catch (err) {}
         });
       }
-    }
 
-    // CRM (iframe) dan keladigan xabarlarni qabul qilish
-    window.addEventListener('message', function(e) {
-      if (!e.data || typeof e.data !== 'object') return;
+      function isSafeColor(val) {
+        return typeof val === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(val.trim());
+      }
 
-      // 1. Markaz tanlanganda havolasini saqlab, shu iframe ichida ochish
-      if (e.data.type === 'DARSBOX_NAVIGATE' && typeof e.data.url === 'string') {
-        if (e.data.url.indexOf('https://script.google.com/') === 0) {
-          try {
-            localStorage.setItem(ACTIVE_CENTER_KEY, e.data.url);
-          } catch (err) {}
+      function applyTheme(prefs) {
+        if (!prefs || typeof prefs !== 'object') return;
+        var bg = isSafeColor(prefs.bg) ? prefs.bg.trim() : null;
+        var theme = isSafeColor(prefs.theme) ? prefs.theme.trim() : bg;
+        var accent = isSafeColor(prefs.accent) ? prefs.accent.trim() : null;
 
-          if (e.source) {
-            try { e.source.postMessage({ type: 'DARSBOX_NAV_OK' }, '*'); } catch (err) {}
-          }
-          showLoader();
-          frameEl.src = e.data.url;
+        if (bg) {
+          document.documentElement.style.setProperty('--app-bg', bg);
+        }
+        if (accent) {
+          document.documentElement.style.setProperty('--spinner-accent', accent);
+        }
+        if (theme && themeMetaEl) {
+          themeMetaEl.setAttribute('content', theme);
         }
       }
 
-      // 2. Akkountdan to'liq chiqilganda ilova boshiga (markaz tanlashga) qaytarish
-      if (e.data.type === 'DARSBOX_GO_HOME') {
-        try {
-          localStorage.removeItem(ACTIVE_CENTER_KEY);
-        } catch (err) {}
-        showLoader();
-        frameEl.src = MAIN_HUB_URL;
+      try {
+        var savedRaw = localStorage.getItem(STORAGE_KEY);
+        if (savedRaw) {
+          applyTheme(JSON.parse(savedRaw));
+        }
+      } catch (e) {}
+
+      function hideLoader() {
+        if (loaderFallbackTimer) {
+          clearTimeout(loaderFallbackTimer);
+          loaderFallbackTimer = null;
+        }
+        if (!loaderEl) return;
+        loaderEl.style.opacity = '0';
+        setTimeout(function() {
+          if (loaderEl && loaderEl.style.opacity === '0') {
+            loaderEl.style.display = 'none';
+          }
+        }, 260);
       }
 
-      // 3. Tanlangan fon va sarlavha rangini qo'llash
-      if (e.data.type === 'DARSBOX_THEME') {
-        var nextPrefs = {
-          bg: e.data.bg,
-          theme: e.data.theme || e.data.bg,
-          accent: e.data.accent
+      function showLoader() {
+        if (!loaderEl) return;
+        loaderEl.style.display = 'flex';
+        loaderEl.style.opacity = '1';
+        if (loaderFallbackTimer) clearTimeout(loaderFallbackTimer);
+        loaderFallbackTimer = setTimeout(hideLoader, 12000);
+      }
+
+      frameEl.addEventListener('load', hideLoader);
+      showLoader();
+
+      var initialUrl = MAIN_HUB_URL;
+      try {
+        var savedCenter = localStorage.getItem(ACTIVE_CENTER_KEY);
+        if (savedCenter && savedCenter.indexOf('https://script.google.com/') === 0) {
+          initialUrl = savedCenter;
+        }
+      } catch (e) {}
+      frameEl.src = initialUrl;
+
+      function requestNotifyOnce() {
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {
+          try {
+            if (OneSignal.Notifications && OneSignal.Notifications.permission) return;
+            if (OneSignal.Slidedown && typeof OneSignal.Slidedown.promptPush === 'function') {
+              await OneSignal.Slidedown.promptPush();
+              return;
+            }
+          } catch (err) {}
+
+          if (!('Notification' in window)) return;
+          if (Notification.permission !== 'default') return;
+          try {
+            if (localStorage.getItem(NOTIFY_ASKED_KEY) === '1') return;
+            localStorage.setItem(NOTIFY_ASKED_KEY, '1');
+          } catch (e) {}
+          Notification.requestPermission();
+        });
+      }
+
+      function showSystemAlert(title, body, iconUrl) {
+        if (!('Notification' in window)) return;
+
+        var finalIcon = (typeof iconUrl === 'string' && iconUrl.indexOf('http') === 0)
+          ? iconUrl
+          : DEFAULT_ICON_URL;
+        var notifTag = 'darsbox_v2_' + (title || 'alert') + '_' + Date.now();
+
+        var sendNotif = function() {
+          var options = {
+            body: body || '',
+            icon: finalIcon,
+            badge: DEFAULT_ICON_URL,
+            tag: notifTag,
+            renotify: true
+          };
+
+          if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready.then(function(reg) {
+              reg.showNotification(title || 'DarsBox', options).catch(function() {
+                new Notification(title || 'DarsBox', options);
+              });
+            }).catch(function() {
+              new Notification(title || 'DarsBox', options);
+            });
+          } else {
+            new Notification(title || 'DarsBox', options);
+          }
         };
-        applyTheme(nextPrefs);
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPrefs));
-        } catch (err) {}
+
+        if (Notification.permission === 'granted') {
+          sendNotif();
+        } else if (Notification.permission === 'default') {
+          var alreadyAsked = false;
+          try { alreadyAsked = localStorage.getItem(NOTIFY_ASKED_KEY) === '1'; } catch (e) {}
+          if (alreadyAsked) return;
+          try { localStorage.setItem(NOTIFY_ASKED_KEY, '1'); } catch (e) {}
+
+          Notification.requestPermission().then(function(permission) {
+            if (permission === 'granted') sendNotif();
+          });
+        }
       }
 
-      // 4. Ilova tepasida tizim bildirishnomasini chiqarish
-      if (e.data.type === 'DARSBOX_NOTIFY') {
-        showSystemAlert(e.data.title, e.data.body, e.data.icon);
-      }
+      window.addEventListener('message', function(e) {
+        if (!e.data || typeof e.data !== 'object') return;
 
-      // 5. Bildirishnoma ruxsatini faqat bir marta so'rash
-      if (e.data.type === 'DARSBOX_ASK_NOTIFY_PERMISSION') {
-        requestNotifyOnce();
-      }
+        if (e.data.type === 'DARSBOX_NAVIGATE' && typeof e.data.url === 'string') {
+          if (e.data.url.indexOf('https://script.google.com/') === 0) {
+            try {
+              localStorage.setItem(ACTIVE_CENTER_KEY, e.data.url);
+            } catch (err) {}
 
-      // 6. Kabinetdagi foydalanuvchi ID/telefonini OneSignal bilan bog'lash
-      if (e.data.type === 'DARSBOX_SET_USER' && e.data.userId) {
-        bindOneSignalExternalId(e.data.userId);
-      }
-    });
+            if (e.source) {
+              try { e.source.postMessage({ type: 'DARSBOX_NAV_OK' }, '*'); } catch (err) {}
+            }
+            showLoader();
+            frameEl.src = e.data.url;
+          }
+        }
 
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', function() {
-        navigator.serviceWorker.register('./sw.js').catch(function() {});
+        if (e.data.type === 'DARSBOX_GO_HOME') {
+          try {
+            localStorage.removeItem(ACTIVE_CENTER_KEY);
+          } catch (err) {}
+          showLoader();
+          frameEl.src = MAIN_HUB_URL;
+        }
+
+        if (e.data.type === 'DARSBOX_THEME') {
+          var nextPrefs = {
+            bg: e.data.bg,
+            theme: e.data.theme || e.data.bg,
+            accent: e.data.accent
+          };
+          applyTheme(nextPrefs);
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(nextPrefs));
+          } catch (err) {}
+        }
+
+        if (e.data.type === 'DARSBOX_NOTIFY') {
+          showSystemAlert(e.data.title, e.data.body, e.data.icon);
+        }
+
+        if (e.data.type === 'DARSBOX_ASK_NOTIFY_PERMISSION') {
+          requestNotifyOnce();
+        }
+
+        if (e.data.type === 'DARSBOX_SET_USER' && e.data.userId) {
+          bindOneSignalExternalId(e.data.userId);
+        }
       });
-    }
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('./sw.js').catch(function() {});
+        });
+      }
+    })();
   </script>
 </body>
 </html>
