@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "io.github.razamat737_stack.twa",
-        "sha256_cert_fingerprints": ["EC:32:89:46:00:34:97:20:FC:67:AE:39:0B:DF:92:A6:3B:B8:8B:74:E4:36:CF:C1:15:7B:58:18:48:E4:DF:99"]
+        "package_name": "io.github.darsbox.twa",
+        "sha256_cert_fingerprints": ["B2:5B:A9:E7:23:46:90:90:77:55:DB:A1:90:18:4C:D2:77:62:69:F5:7D:9F:4C:62:48:D2:64:3C:F7:47:45:CA"]
       }
     }]
