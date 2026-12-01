@@ -3,6 +3,6 @@
       "target": {
         "namespace": "android_app",
         "package_name": "io.github.darsbox.twa",
-        "sha256_cert_fingerprints": ["B2:5B:A9:E7:23:46:90:90:77:55:DB:A1:90:18:4C:D2:77:62:69:F5:7D:9F:4C:62:48:D2:64:3C:F7:47:45:CA"]
+        "sha256_cert_fingerprints": ["FB:CD:BA:B0:18:F3:6F:26:A6:B4:CA:35:16:4F:10:7D:F3:96:D9:86:D0:EB:F3:33:31:26:23:A3:14:11:F9:60"]
       }
     }]
